@@ -67,7 +67,7 @@ flowchart TB
         Prom["Prometheus + Grafana (系统指标告警)"]
         PG[("PostgreSQL 16 (元数据 / 蓝图 / 审计)")]
         Redis[("Redis 7 (短期记忆 / 会话锁 / 任务队列)")]
-        Milvus[("Qdrant / Milvus (向量知识库)")]
+        DualVector[("双向量存储底座 (Qdrant 轻量 + Milvus 分布式并存)")]
         S3[("MinIO / S3 (文档原件 / 评测报告)")]
     end
 
@@ -150,13 +150,13 @@ flowchart TB
 
 | 组件名称 | 部署形态 | 技术栈 | 核心职责 | 扩缩容策略 |
 | :--- | :--- | :--- | :--- | :--- |
-| **agentos-gateway** | 独立网关 | APISIX / Nginx | 统一路由、API Key 鉴权、租户级 QPS/TPM 限流、SSE 长连接保持 | 随入口流量水平扩展 |
-| **agentos-web** | 静态/SSR 容器 | Next.js + React Flow | 可视化智能体画布、资产市场、审计看板、HITL 审批台 | 无状态水平扩展 |
-| **agentos-control** | 控制面服务 | Python + FastAPI | 租户/权限、DSL 编排与版本发布、模型/工具/知识库元数据管理、审计查询 | 无状态水平扩展 |
-| **agentos-runtime** | 执行面服务 | Python + **AgentScope** | 解析 DSL、运行单/多智能体对话、HITL 状态挂起与恢复、SSE 流式输出 | **核心弹性组件**，按 CPU/并发连接数 HPA |
-| **agentos-worker** | 异步任务节点 | Celery / ARQ | 知识库文档切片与向量化、批量自动化评测、审计日志冷归档 | 按 Redis 队列深度自动扩缩容 |
-| **agentos-model-gw** | 模型代理网关 | LiteLLM / 自研代理 | 统一 OpenAI/Claude/通义/vLLM 接口、多 Key 轮询、熔断降级、Token 计数 | 无状态水平扩展 |
-| **agentos-sandbox** | 沙箱执行池 | Docker + gVisor (`runsc`) | 隔离执行用户自定义 Python 脚本、代码解释器，限制 CPU/内存/网络出站 | 独立节点池，按沙箱槽位预热 |
+| **lingpan-gateway** | 独立网关 | APISIX / Nginx | 统一路由、API Key 鉴权、租户级 QPS/TPM 限流、SSE 长连接保持 | 随入口流量水平扩展 |
+| **lingpan-web** | 静态/SSR 容器 | Next.js + React Flow | 可视化智能体画布、资产市场、审计看板、HITL 审批台 | 无状态水平扩展 |
+| **lingpan-control** | 控制面服务 | Python + FastAPI | 租户/权限、DSL 编排与版本发布、模型/工具/知识库元数据管理、审计查询 | 无状态水平扩展 |
+| **lingpan-runtime** | 执行面服务 | Python + **AgentScope** | 解析 DSL、运行单/多智能体对话、HITL 状态挂起与恢复、SSE 流式输出 | **核心弹性组件**，按 CPU/并发连接数 HPA |
+| **lingpan-worker** | 异步任务节点 | Celery / ARQ | 知识库文档切片与向量化、批量自动化评测、审计日志冷归档 | 按 Redis 队列深度自动扩缩容 |
+| **lingpan-model-gw** | 模型代理网关 | LiteLLM / 自研代理 | 统一 OpenAI/Claude/通义/vLLM 接口、多 Key 轮询、熔断降级、Token 计数 | 无状态水平扩展 |
+| **lingpan-sandbox** | 沙箱执行池 | Docker + gVisor (`runsc`) | 隔离执行用户自定义 Python 脚本、代码解释器，限制 CPU/内存/网络出站 | 独立节点池，按沙箱槽位预热 |
 
 ---
 
@@ -173,7 +173,7 @@ flowchart TB
 平台所有可视化拼装结果均编译为如下结构的 JSON/YAML，AgentScope 运行时直接消费该蓝图：
 
 ```yaml
-apiVersion: agentos/v1alpha1
+apiVersion: lingpan/v1alpha1
 kind: AgentBlueprint
 metadata:
   id: "bp_sales_analyst"
@@ -363,7 +363,7 @@ sequenceDiagram
 
 ```http
 POST /v1/chat/completions
-Authorization: Bearer sk-agentos-xxxxxxxxxxxx
+Authorization: Bearer sk-lingpan-xxxxxxxxxxxx
 Content-Type: application/json
 
 {
@@ -424,8 +424,8 @@ services:
 ```
 
 ### 9.2 Kubernetes 生产级部署（大规模高可用）
-* **弹性伸缩（HPA）**：`agentos-runtime` 配置基于 CPU（70%）与并发 SSE 连接数的 HPA 策略（Min 3 / Max 50）。
-* **沙箱节点池隔离**：通过 K8s `Taints/Tolerations` 将 `agentos-sandbox` 调度至独立的物理隔离节点池，使用 `RuntimeClass: gvisor`，并配置 `NetworkPolicy` 禁止沙箱 Pod 访问内网核心数据库。
+* **弹性伸缩（HPA）**：`lingpan-runtime` 配置基于 CPU（70%）与并发 SSE 连接数的 HPA 策略（Min 3 / Max 50）。
+* **沙箱节点池隔离**：通过 K8s `Taints/Tolerations` 将 `lingpan-sandbox` 调度至独立的物理隔离节点池，使用 `RuntimeClass: gvisor`，并配置 `NetworkPolicy` 禁止沙箱 Pod 访问内网核心数据库。
 * **存储高可用**：PostgreSQL 采用主从高可用（如 CloudNativePG），Redis 采用 Sentinel/Cluster 模式，审计日志定期归档至对象存储（S3/MinIO）。
 
 ### 9.3 关键非功能性指标（SLA 目标）

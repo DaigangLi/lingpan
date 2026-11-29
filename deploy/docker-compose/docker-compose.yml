@@ -1,0 +1,147 @@
+version: '3.8'
+
+# ==============================================================================
+# 灵磐 (LingPan) 基础服务编排 (Base Compose Template)
+# 变量由 deploy/environments/.env.<env> 动态注入
+# ==============================================================================
+
+services:
+  # 统一接入网关
+  lingpan-gateway:
+    image: nginx:alpine
+    container_name: lingpan-gateway-${ENVIRONMENT}
+    ports:
+      - "${GATEWAY_PORT:-8080}:8080"
+    volumes:
+      - ./gateway/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - lingpan-web
+      - lingpan-control
+      - lingpan-runtime
+    restart: unless-stopped
+
+  # 前端控制台
+  lingpan-web:
+    build:
+      context: ../../
+      dockerfile: apps/lingpan-web/Dockerfile
+    container_name: lingpan-web-${ENVIRONMENT}
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - NEXT_PUBLIC_ENV=${ENVIRONMENT}
+    restart: unless-stopped
+
+  # 控制面 (FastAPI)
+  lingpan-control:
+    build:
+      context: ../../services/lingpan-control
+      dockerfile: Dockerfile
+    container_name: lingpan-control-${ENVIRONMENT}
+    ports:
+      - "8000:8000"
+    environment:
+      - ENVIRONMENT=${ENVIRONMENT}
+      - DATABASE_URL=${DATABASE_URL}
+      - REDIS_URL=${REDIS_URL_CONTROL}
+      - SECRET_KEY=${SECRET_KEY}
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+    depends_on:
+      - postgres
+      - redis
+    restart: unless-stopped
+
+  # 执行面 (AgentScope 2.0.12)
+  lingpan-runtime:
+    build:
+      context: ../../services/lingpan-runtime
+      dockerfile: Dockerfile
+    container_name: lingpan-runtime-${ENVIRONMENT}
+    ports:
+      - "8001:8001"
+    environment:
+      - ENVIRONMENT=${ENVIRONMENT}
+      - CONTROL_PLANE_URL=http://lingpan-control:8000
+      - REDIS_URL=${REDIS_URL_RUNTIME}
+      - MODEL_GATEWAY_URL=${MODEL_GATEWAY_URL}
+      - DEFAULT_API_KEY=${DEFAULT_API_KEY}
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+    depends_on:
+      - redis
+      - lingpan-control
+    restart: unless-stopped
+
+  # 原生加固隔离沙箱 (Rootless 规范)
+  lingpan-sandbox:
+    build:
+      context: ../../services/lingpan-sandbox
+      dockerfile: Dockerfile
+    image: lingpan-sandbox:latest
+    container_name: lingpan-sandbox-${ENVIRONMENT}
+    user: "10001:10001"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+      - /workspace:rw,nosuid,size=128m
+    network_mode: none
+    restart: "no"
+
+  # 关系型数据库 (PostgreSQL 16)
+  postgres:
+    image: postgres:16-alpine
+    container_name: lingpan-postgres-${ENVIRONMENT}
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-lingpan}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-lingpan123}
+      POSTGRES_DB: ${POSTGRES_DB:-lingpan_db}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  # 高速缓存与会话状态 (Redis 7)
+  redis:
+    image: redis:7-alpine
+    container_name: lingpan-redis-${ENVIRONMENT}
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redisdata:/data
+
+  # 向量数据库 1：Qdrant (默认部署，轻量高效)
+  qdrant:
+    image: qdrant/qdrant:v1.8.4
+    container_name: lingpan-qdrant-${ENVIRONMENT}
+    ports:
+      - "6333:6333"
+    volumes:
+      - qdrantdata:/qdrant/storage
+
+  # 向量数据库 2：Milvus (按需部署：通过 profiles: ["milvus"] 解耦，默认不启动)
+  milvus-standalone:
+    image: milvusdb/milvus:v2.3.10
+    container_name: lingpan-milvus-${ENVIRONMENT}
+    command: ["milvus", "run", "standalone"]
+    profiles:
+      - milvus
+    environment:
+      ETCD_USE_EMBED: "true"
+      COMMON_STORAGETYPE: "local"
+    ports:
+      - "19530:19530"
+      - "9091:9091"
+    volumes:
+      - milvusdata:/var/lib/milvus
+
+volumes:
+  pgdata:
+  redisdata:
+  qdrantdata:
+  milvusdata:

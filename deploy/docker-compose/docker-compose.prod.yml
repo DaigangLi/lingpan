@@ -1,0 +1,27 @@
+version: '3.8'
+
+# 生产环境专属配置覆盖：强化多副本资源配额限制 (cgroups) 与重启策略
+services:
+  lingpan-control:
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 4G
+    restart: always
+
+  lingpan-runtime:
+    deploy:
+      resources:
+        limits:
+          cpus: '4.0'
+          memory: 8G
+    restart: always
+
+  lingpan-sandbox:
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 512M
+          pids: 30

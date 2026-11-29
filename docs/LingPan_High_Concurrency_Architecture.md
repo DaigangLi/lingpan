@@ -1,6 +1,6 @@
-# AgentOS（灵磐）大规模高并发与生产级高可用架构演进方案
+# 灵磐（LingPan）大规模高并发与生产级高可用架构演进方案
 
-> **说明：** 本方案面向万级以上并发长连接及企业级生产高可用场景，针对原有单机/中小规模架构中的执行面 I/O、长连接治理、存储争抢及沙箱冷启动等核心瓶颈进行系统性演进，与《AgentOS 详细设计文档》配套使用。
+> **说明：** 本方案面向万级以上并发长连接及企业级生产高可用场景，针对原有单机/中小规模架构中的执行面 I/O、长连接治理、存储争抢及沙箱冷启动等核心瓶颈进行系统性演进，与《灵磐详细设计文档》配套使用。
 
 ---
 
@@ -11,7 +11,7 @@
 | 架构维度 | 原有默认设计 | 高并发场景瓶颈 | 生产级高可用演进方案 |
 | :--- | :--- | :--- | :--- |
 | **集群编排** | 单机容器编排（如 `docker-compose`，固定少数副本） | 单宿主机受限于网卡带宽、文件描述符（`ulimit -n`）与内存上限，无法跨节点调度 | 迁移至 **Kubernetes** 集群，结合网关 Ingress 与 **HPA** 实现多可用区跨节点弹性伸缩 |
-| **执行面并发** | `agentos-runtime`（Python + AgentScope） | 同步阻塞工具或密集计算易阻塞 Python 事件循环，导致流式首字延迟（TTFT）抖动 | 强制全链路异步非阻塞（`async/await`），CPU 密集型计算下沉至独立 Worker 或沙箱 |
+| **执行面并发** | `lingpan-runtime`（Python + AgentScope） | 同步阻塞工具或密集计算易阻塞 Python 事件循环，导致流式首字延迟（TTFT）抖动 | 强制全链路异步非阻塞（`async/await`），CPU 密集型计算下沉至独立 Worker 或沙箱 |
 | **长连接与会话锁** | 网关保持 SSE 长连接，单套 Redis 维护分布式会话锁 | 高频同一会话并发请求易引发 Redis 锁竞争或超时；长连接占满默认连接池 | 网关内核参数与长连接超时调优；高频会话引入**消息队列串行化**或**细粒度状态锁** |
 | **数据与队列隔离** | 单实例形态 PostgreSQL 16 + 单套 Redis 7 | Redis 混用短期记忆、会话锁与 Celery Broker 导致内存/I/O 争抢；同步写审计日志拖慢 PG | **Redis 物理集群拆分**；审计日志改用**消息队列异步批量落盘**；PG 引入 **PgBouncer** 与读写分离 |
 | **沙箱执行性能** | `sandbox-runner` 按需拉起受限 `runsc` / DinD 容器 | 高并发工具调用触发容器冷启动延迟（秒级）与宿主机资源抖动 | 构建**沙箱预热池（Warm Pool）**，实现毫秒级容器/微虚拟机复用与配额回收 |
@@ -21,13 +21,13 @@
 ## 2. 核心架构优化详细设计
 
 ### 2.1 生产级 Kubernetes 集群部署与 HPA 弹性策略
-* **多可用区无状态部署：** 将 `agentos-gateway`、`agentos-web`、`agentos-control`、`agentos-runtime` 与 `model-gateway` 全部部署为 Kubernetes `Deployment`，配置 Pod 反亲和性（`podAntiAffinity`）分散至不同物理节点与可用区。
+* **多可用区无状态部署：** 将 `lingpan-gateway`、`lingpan-web`、`lingpan-control`、`lingpan-runtime` 与 `lingpan-model-gw` 全部部署为 Kubernetes `Deployment`，配置 Pod 反亲和性（`podAntiAffinity`）分散至不同物理节点与可用区。
 * **多维指标 HPA 自动扩缩容：**
-  * `agentos-runtime` 除监控 CPU/内存利用率（阈值 65%）外，通过 Prometheus Adapter 接入**单 Pod 活跃 SSE 长连接数**与**待处理消息队列积压深度**作为自定义扩缩容指标。
+  * `lingpan-runtime` 除监控 CPU/内存利用率（阈值 65%）外，通过 Prometheus Adapter 接入**单 Pod 活跃 SSE 长连接数**与**待处理消息队列积压深度**作为自定义扩缩容指标。
   * 配置优雅终止（`terminationGracePeriodSeconds: 300`）与 `preStop` 钩子，确保缩容或滚动发布时正在生成的流式对话完整输出后再销毁 Pod。
 
 ### 2.2 执行面全链路异步与 SSE 长连接治理
-* **全链路非阻塞 I/O：** `agentos-runtime` 严格禁用同步网络库（如 `requests`）与同步数据库驱动，统一采用 `httpx.AsyncClient`、`asyncpg` 及异步 Redis 客户端，避免事件循环阻塞。
+* **全链路非阻塞 I/O：** `lingpan-runtime` 严格禁用同步网络库（如 `requests`）与同步数据库驱动，统一采用 `httpx.AsyncClient`、`asyncpg` 及异步 Redis 客户端，避免事件循环阻塞。
 * **网关与内核长连接调优：**
   * 宿主机内核调优：提升 `fs.file-max`、`net.core.somaxconn` 与 `net.ipv4.ip_local_port_range`，开启 TCP Keepalive 探测僵尸连接。
   * 网关层（APISIX / Nginx）：独立划分 SSE 路由上游，关闭响应缓冲（`proxy_buffering off`），并将读取超时调整为 `300s` 以上以支撑长推理任务。
@@ -38,7 +38,7 @@
   * **状态与缓存集群（Redis Cluster / Sentinel）：** 专用于存储短期对话记忆、分布式会话锁与租户级流控计数器，配置 `volatile-lru` 淘汰策略与持久化快照。
   * **任务队列集群（Redis / RabbitMQ / Kafka）：** 独立承载 Celery 异步任务（文档切片、向量化、离线评测）与事件总线，防止大批量后台任务积压打满内存从而影响在线会话锁。
 * **审计日志与轨迹（Trace）异步批量写入：**
-  * `agentos-runtime` 在执行过程中产生的 Token 消耗、工具调用明细与安全审计事件，不再同步 `INSERT` PostgreSQL，而是异步推送至消息队列（Kafka / Redis Stream）。
+  * `lingpan-runtime` 在执行过程中产生的 Token 消耗、工具调用明细与安全审计事件，不再同步 `INSERT` PostgreSQL，而是异步推送至消息队列（Kafka / Redis Stream）。
   * 由独立的消费 Worker 按时间窗口（如每 `500ms`）或批次大小（如每 `500` 条）执行批量写入 PostgreSQL 审计分区表与 Langfuse，将主链路数据库写压力降低 90% 以上。
 * **PostgreSQL 连接池与读写分离：** 在应用层与 PostgreSQL 16 之间部署 **PgBouncer**（事务级连接池模式），控制后端真实连接数上限；配置一主多从架构，将控制台审计查询、统计看板与智能体元数据读取分流至只读副本。
 
@@ -54,9 +54,9 @@
 
 | 组件 / 中间件 | 推荐规格与副本数 | 关键高可用与性能参数 |
 | :--- | :--- | :--- |
-| **agentos-gateway** | 4 ~ 16 副本（4C / 8G） | 开启连接复用，启用租户级 QPS + TPM 双维度令牌桶限流 |
-| **agentos-runtime** | 8 ~ 64 副本（4C / 16G） | 单 Pod 上限 300 并发 SSE 连接，优雅下线等待时间 300s |
-| **model-gateway** | 4 ~ 16 副本（4C / 8G） | 多上游 API Key 轮询、指数退避重试及模型自动降级熔断 |
+| **lingpan-gateway** | 4 ~ 16 副本（4C / 8G） | 开启连接复用，启用租户级 QPS + TPM 双维度令牌桶限流 |
+| **lingpan-runtime** | 8 ~ 64 副本（4C / 16G） | 单 Pod 上限 300 并发 SSE 连接，优雅下线等待时间 300s |
+| **lingpan-model-gw** | 4 ~ 16 副本（4C / 8G） | 多上游 API Key 轮询、指数退避重试及模型自动降级熔断 |
 | **sandbox-runner** | 独立节点池（16C / 64G × N） | 预热池水位 20 ~ 200 实例，单沙箱强隔离与 30s 超时强制回收 |
 | **PostgreSQL 16** | 1 主 2 从 + PgBouncer | 审计表按月分区，PgBouncer 最大客户端连接 5,000，后端连接 200 |
 | **Redis 7（双集群）** | 缓存集群 + 队列集群各 3 主 3 从 | 记忆缓存与 Celery 队列物理隔离，开启哨兵/集群自动故障转移 |

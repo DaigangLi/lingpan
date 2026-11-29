@@ -1,0 +1,16 @@
+{
+  "name": "lingpan",
+  "version": "0.1.0",
+  "private": true,
+  "description": "LingPan (灵磐) - Enterprise Deep-Agent Build & Runtime Platform",
+  "scripts": {
+    "dev:web": "pnpm --filter @lingpan/web dev",
+    "build:web": "pnpm --filter @lingpan/web build",
+    "build:packages": "pnpm --filter \"@lingpan/*\" build",
+    "lint": "pnpm -r lint",
+    "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,md,py}\""
+  },
+  "devDependencies": {
+    "typescript": "^5.4.5"
+  }
+}
