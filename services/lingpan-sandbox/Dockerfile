@@ -1,4 +1,4 @@
-FROM python:3.11-slim
+FROM docker.1ms.run/library/python:3.11-slim
 
 # 1. 安装基础依赖
 RUN apt-get update && apt-get install -y --no-install-recommends \

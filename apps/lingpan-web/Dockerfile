@@ -1,4 +1,4 @@
-FROM node:20-alpine AS base
+FROM docker.1ms.run/library/node:20-alpine AS base
 RUN npm install -g pnpm
 
 FROM base AS builder
@@ -10,7 +10,7 @@ COPY apps/lingpan-web/ ./apps/lingpan-web/
 RUN pnpm install --frozen-lockfile=false
 RUN pnpm --filter @lingpan/web build
 
-FROM node:20-alpine AS runner
+FROM docker.1ms.run/library/node:20-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 
