@@ -11,7 +11,7 @@ export interface ToolNodeData {
   description?: string;
 }
 
-const ToolNode = ({ data, selected }: NodeProps<any>) => {
+const ToolNode = ({ data, selected }: NodeProps) => {
   const nodeData = data as ToolNodeData;
   const isMCP = nodeData.type === 'mcp';
 

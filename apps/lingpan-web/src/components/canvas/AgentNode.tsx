@@ -15,7 +15,7 @@ export interface AgentNodeData {
   toolsCount?: number;
 }
 
-const AgentCard = ({ data, selected }: NodeProps<any>) => {
+const AgentCard = ({ data, selected }: NodeProps) => {
   const nodeData = data as AgentNodeData;
 
   return (

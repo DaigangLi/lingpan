@@ -98,6 +98,7 @@ systemctl --user enable --now docker
 ```bash
 # 1. 切换至专用服务账号并确认 Rootless Socket
 su - lingpan
+export XDG_RUNTIME_DIR=/run/user/$(id -u)
 export DOCKER_HOST=unix://$XDG_RUNTIME_DIR/docker.sock
 
 cd deploy/docker-compose
