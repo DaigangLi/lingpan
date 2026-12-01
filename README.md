@@ -93,15 +93,19 @@ systemctl --user enable --now docker
 
 ### 3. 手动 Docker Compose 一键启动
 
-若偏好原生命令，可直接进入 `deploy/docker-compose` 目录拉起：
+若偏好原生命令，**同样必须先切换至专用服务用户 `lingpan`** 并确保连接 Rootless Docker Socket，再进入 `deploy/docker-compose` 目录拉起（严禁使用 `root` 或其他个人账号直接执行）：
 
 ```bash
+# 1. 切换至专用服务账号并确认 Rootless Socket
+su - lingpan
+export DOCKER_HOST=unix://$XDG_RUNTIME_DIR/docker.sock
+
 cd deploy/docker-compose
 
-# 默认拉起全栈核心矩阵 (包含 Qdrant)
+# 2. 默认拉起全栈核心矩阵 (包含 Qdrant)
 docker compose --env-file ../environments/.env.local up -d
 
-# 查看各容器健康运行状态
+# 3. 查看各容器健康运行状态
 docker compose ps
 ```
 
@@ -115,7 +119,7 @@ docker compose --env-file ../environments/.env.local --profile milvus up -d
 
 ---
 
-### 3. 验证与访问端点
+### 4. 验证与访问端点
 
 全栈拉起后，统一通过接入网关进行访问与调度：
 

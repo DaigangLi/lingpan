@@ -8,7 +8,7 @@ version: '3.8'
 services:
   # 统一接入网关
   lingpan-gateway:
-    image: nginx:alpine
+    image: docker.1ms.run/nginx:alpine
     container_name: lingpan-gateway-${ENVIRONMENT}
     ports:
       - "${GATEWAY_PORT:-8080}:8080"
@@ -93,7 +93,7 @@ services:
 
   # 关系型数据库 (PostgreSQL 16)
   postgres:
-    image: postgres:16-alpine
+    image: docker.1ms.run/postgres:16-alpine
     container_name: lingpan-postgres-${ENVIRONMENT}
     restart: unless-stopped
     environment:
@@ -107,7 +107,7 @@ services:
 
   # 高速缓存与会话状态 (Redis 7)
   redis:
-    image: redis:7-alpine
+    image: docker.1ms.run/redis:7-alpine
     container_name: lingpan-redis-${ENVIRONMENT}
     restart: unless-stopped
     ports:
@@ -117,7 +117,7 @@ services:
 
   # 向量数据库 1：Qdrant (默认部署，轻量高效)
   qdrant:
-    image: qdrant/qdrant:v1.8.4
+    image: docker.1ms.run/qdrant/qdrant:v1.8.4
     container_name: lingpan-qdrant-${ENVIRONMENT}
     ports:
       - "${QDRANT_PORT:-6333}:6333"
@@ -126,7 +126,7 @@ services:
 
   # 向量数据库 2：Milvus (按需部署：通过 profiles: ["milvus"] 解耦，默认不启动)
   milvus-standalone:
-    image: milvusdb/milvus:v2.3.10
+    image: docker.1ms.run/milvusdb/milvus:v2.3.10
     container_name: lingpan-milvus-${ENVIRONMENT}
     command: ["milvus", "run", "standalone"]
     profiles:
