@@ -78,6 +78,7 @@ services:
       context: ../../services/lingpan-sandbox
       dockerfile: Dockerfile
     image: lingpan-sandbox:latest
+    pull_policy: build
     container_name: lingpan-sandbox-${ENVIRONMENT}
     user: "10001:10001"
     cap_drop:
