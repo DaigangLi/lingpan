@@ -27,7 +27,7 @@ services:
       dockerfile: apps/lingpan-web/Dockerfile
     container_name: lingpan-web-${ENVIRONMENT}
     ports:
-      - "3000:3000"
+      - "${WEB_PORT:-3000}:3000"
     environment:
       - NODE_ENV=production
       - NEXT_PUBLIC_ENV=${ENVIRONMENT}
@@ -40,7 +40,7 @@ services:
       dockerfile: Dockerfile
     container_name: lingpan-control-${ENVIRONMENT}
     ports:
-      - "8000:8000"
+      - "${CONTROL_PORT:-8000}:8000"
     environment:
       - ENVIRONMENT=${ENVIRONMENT}
       - DATABASE_URL=${DATABASE_URL}
@@ -59,7 +59,7 @@ services:
       dockerfile: Dockerfile
     container_name: lingpan-runtime-${ENVIRONMENT}
     ports:
-      - "8001:8001"
+      - "${RUNTIME_PORT:-8001}:8001"
     environment:
       - ENVIRONMENT=${ENVIRONMENT}
       - CONTROL_PLANE_URL=http://lingpan-control:8000
@@ -101,7 +101,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-lingpan123}
       POSTGRES_DB: ${POSTGRES_DB:-lingpan_db}
     ports:
-      - "5432:5432"
+      - "${POSTGRES_PORT:-5432}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
 
@@ -111,7 +111,7 @@ services:
     container_name: lingpan-redis-${ENVIRONMENT}
     restart: unless-stopped
     ports:
-      - "6379:6379"
+      - "${REDIS_PORT:-6379}:6379"
     volumes:
       - redisdata:/data
 
@@ -120,7 +120,7 @@ services:
     image: qdrant/qdrant:v1.8.4
     container_name: lingpan-qdrant-${ENVIRONMENT}
     ports:
-      - "6333:6333"
+      - "${QDRANT_PORT:-6333}:6333"
     volumes:
       - qdrantdata:/qdrant/storage
 
@@ -135,8 +135,8 @@ services:
       ETCD_USE_EMBED: "true"
       COMMON_STORAGETYPE: "local"
     ports:
-      - "19530:19530"
-      - "9091:9091"
+      - "${MILVUS_PORT:-19530}:19530"
+      - "${MILVUS_METRICS_PORT:-9091}:9091"
     volumes:
       - milvusdata:/var/lib/milvus
 
